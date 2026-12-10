@@ -65,6 +65,8 @@ export function MobileShell({ children }: MobileShellProps) {
   const whatsappHref = `https://wa.me/${whatsappPhone}?text=${encodeURIComponent(
     'Hola Lilen! Estaba recorriendo el Showroom y quería hacerte una consulta.',
   )}`;
+  const hideFloatingWhatsApp =
+    location.pathname === '/asesor' && searchParams.get('modo') === 'chat';
 
   const isRouteActive = (path: string) => {
     if (path === '/') return location.pathname === '/';
@@ -168,18 +170,20 @@ export function MobileShell({ children }: MobileShellProps) {
         {/* Contenido principal */}
         <main className="flex-1 px-4 pt-4 pb-28">{children}</main>
 
-        {/* Botón flotante de WhatsApp sobre esquina inferior derecha */}
-        <div className="pointer-events-none fixed bottom-20 left-1/2 z-30 flex w-full max-w-[430px] -translate-x-1/2 justify-end px-4">
-          <a
-            href={whatsappHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Consultar por WhatsApp con Showroom de Lilen"
-            className="pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full bg-sage text-pure shadow-boutique-lg transition-transform hover:scale-105 active:scale-95"
-          >
-            <MessageCircle className="h-6 w-6" />
-          </a>
-        </div>
+        {/* Botón flotante de WhatsApp sobre esquina inferior derecha (oculto dentro del Chat con Lilen) */}
+        {!hideFloatingWhatsApp && (
+          <div className="pointer-events-none fixed bottom-20 left-1/2 z-30 flex w-full max-w-[430px] -translate-x-1/2 justify-end px-4">
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Consultar por WhatsApp con Showroom de Lilen"
+              className="pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full bg-sage text-pure shadow-boutique-lg transition-transform hover:scale-105 active:scale-95"
+            >
+              <MessageCircle className="h-6 w-6" />
+            </a>
+          </div>
+        )}
 
         {/* Bottom Tab Bar fija */}
         <nav

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, Minus, Plus, ShoppingBag, X } from 'lucide-react';
 import { SensoryCardBlock } from '@/components/mobile/SensoryCardBlock';
 import { trackEvent } from '@/services/analyticsService';
@@ -32,6 +32,7 @@ export function ProductDetailBottomSheet({
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [justAdded, setJustAdded] = useState(false);
+  const scrollBodyRef = useRef<HTMLDivElement | null>(null);
 
   // Reiniciar estado cuando cambia el producto abierto
   useEffect(() => {
@@ -46,6 +47,24 @@ export function ProductDetailBottomSheet({
     setQuantity(1);
     setJustAdded(false);
   }, [product, onlyImmediateStock]);
+
+  // Asegurar que el sheet siempre abra scrolleado arriba mostrando la foto completa
+  useLayoutEffect(() => {
+    if (!product) return;
+    if (scrollBodyRef.current) {
+      scrollBodyRef.current.scrollTop = 0;
+    }
+  }, [product]);
+
+  // Bloquear scroll del fondo mientras el Bottom Sheet está abierto
+  useEffect(() => {
+    if (!product || typeof document === 'undefined') return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [product]);
 
   // Cerrar con tecla Escape
   useEffect(() => {
@@ -110,10 +129,10 @@ export function ProductDetailBottomSheet({
         className="fixed inset-0 bg-charcoal/45 backdrop-blur-[2px]"
       />
 
-      {/* Contenedor Bottom Sheet dentro del marco 430px */}
-      <div className="relative z-10 flex max-h-[90dvh] w-full max-w-[430px] flex-col overflow-hidden rounded-t-3xl border-t border-sand-deep bg-pure shadow-boutique-lg">
+      {/* Contenedor Bottom Sheet anclado al borde inferior dentro del marco 430px */}
+      <div className="fixed inset-x-0 bottom-0 z-10 mx-auto flex max-h-[90dvh] w-full max-w-[430px] flex-col overflow-hidden rounded-t-3xl border-t border-sand-deep bg-pure shadow-boutique-lg">
         {/* Handle visual superior + botón cerrar */}
-        <div className="flex items-center justify-between border-b border-sand px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between border-b border-sand px-4 py-3">
           <div className="flex items-center gap-2">
             <span
               aria-hidden="true"
@@ -140,8 +159,11 @@ export function ProductDetailBottomSheet({
           </button>
         </div>
 
-        {/* Contenido scrollable */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+        {/* Contenido scrollable suave sin barra nativa visible */}
+        <div
+          ref={scrollBodyRef}
+          className="flex-1 overflow-y-auto overscroll-contain scroll-smooth no-scrollbar px-4 py-4 space-y-4"
+        >
           {/* Imagen + badges */}
           <div className="relative aspect-[16/11] w-full overflow-hidden rounded-2xl border border-sand bg-ivory">
             <img
@@ -263,14 +285,17 @@ export function ProductDetailBottomSheet({
             </section>
           )}
 
-          {/* Tarjeta Sensorial */}
+          {/* Bloque sensorial adaptado a la categoría */}
           {product.sensory_profile && (
-            <SensoryCardBlock profile={product.sensory_profile} />
+            <SensoryCardBlock
+              profile={product.sensory_profile}
+              category={product.category}
+            />
           )}
         </div>
 
-        {/* Footer fijo con precio, cantidad y CTA */}
-        <div className="border-t border-sand bg-ivory px-4 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
+        {/* Footer fijo con precio, badge % OFF, cantidad y CTA */}
+        <div className="shrink-0 border-t border-sand bg-ivory px-4 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
           <div className="flex items-center justify-between gap-3">
             <div>
               {selectedVariant.compare_at_price &&
@@ -279,9 +304,16 @@ export function ProductDetailBottomSheet({
                     {formatArsPrice(selectedVariant.compare_at_price * quantity)}
                   </p>
                 )}
-              <p className="text-xl font-bold text-sage a11y-price">
-                {formatArsPrice(totalPrice)}
-              </p>
+              <div className="flex items-center gap-2">
+                <p className="text-xl font-bold text-sage a11y-price">
+                  {formatArsPrice(totalPrice)}
+                </p>
+                {discountPct !== null && (
+                  <span className="rounded-full bg-rose px-2 py-0.5 text-[11px] font-bold text-pure a11y-cta">
+                    {discountPct}% OFF
+                  </span>
+                )}
+              </div>
             </div>
 
             {/* Selector - 1 + */}

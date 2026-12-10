@@ -7,6 +7,7 @@ import {
   Flower2,
   Gift,
   Heart,
+  MessageCircle,
   Moon,
   Plus,
   RefreshCw,
@@ -15,9 +16,11 @@ import {
   Sun,
   Wind,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { AdvisorChatPanel } from '@/components/mobile/AdvisorChatPanel';
 import { AvailabilitySwitch } from '@/components/mobile/AvailabilitySwitch';
 import { ProductDetailBottomSheet } from '@/components/mobile/ProductDetailBottomSheet';
+import { useAdvisorChat } from '@/hooks/useAdvisorChat';
 import { QUIZ_TOTAL_STEPS, useBeautyQuiz } from '@/hooks/useBeautyQuiz';
 import { useProducts } from '@/hooks/useCatalogData';
 import { trackEvent } from '@/services/analyticsService';
@@ -160,6 +163,10 @@ const RANK_LABELS: Record<1 | 2 | 3, string> = {
 };
 
 export function AdvisorQuizView() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialMode = searchParams.get('modo') === 'chat' ? 'chat' : 'quiz';
+  const [activeTab, setActiveTab] = useState<'quiz' | 'chat'>(initialMode);
+
   const onlyImmediateStock = usePreferencesStore((state) => state.onlyImmediateStock);
   const setOnlyImmediateStock = usePreferencesStore(
     (state) => state.setOnlyImmediateStock,
@@ -168,11 +175,32 @@ export function AdvisorQuizView() {
 
   const productsQuery = useProducts({ onlyImmediateStock });
   const quiz = useBeautyQuiz(productsQuery.data);
+  const chat = useAdvisorChat(onlyImmediateStock);
 
   const [selectedProduct, setSelectedProduct] = useState<ProductWithDetails | null>(
     null,
   );
   const [addedProductId, setAddedProductId] = useState<string | null>(null);
+
+  const switchTab = (mode: 'quiz' | 'chat') => {
+    setActiveTab(mode);
+    const next = new URLSearchParams(searchParams);
+    if (mode === 'chat') {
+      next.set('modo', 'chat');
+    } else {
+      next.delete('modo');
+    }
+    setSearchParams(next, { replace: true });
+  };
+
+  const handleOpenChatWithQuizResults = () => {
+    chat.seedFromQuiz({
+      answers: quiz.answers,
+      topProducts: quiz.recommendations.map((rec) => rec.product),
+    });
+    switchTab('chat');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const progressPct = quiz.isCompleted
     ? 100
@@ -207,74 +235,157 @@ export function AdvisorQuizView() {
           <span>Asesor Virtual · 6 Marcas</span>
         </p>
         <h1 className="font-serif text-3xl font-semibold leading-tight text-charcoal">
-          Encontrá tu ideal
+          {activeTab === 'chat' ? 'Chat con Lilen' : 'Encontrá tu ideal'}
         </h1>
         <p className="text-sm text-charcoal/70 a11y-muted">
-          {quiz.isCompleted
-            ? 'Seleccionamos tu Top 3 cruzando todas las marcas activas del showroom.'
-            : 'Respondé 4 preguntas simples y te recomendamos tus 3 mejores opciones.'}
+          {activeTab === 'chat'
+            ? 'Consultame por aromas, tonos, tipo de piel, regalos o entregas hoy.'
+            : quiz.isCompleted
+              ? 'Seleccionamos tu Top 3 cruzando todas las marcas activas del showroom.'
+              : 'Respondé 4 preguntas simples o pasá directo al chat para consultar.'}
         </p>
       </header>
 
+      {/* 1. Filtro global de disponibilidad (arriba, separado visualmente) */}
       <AvailabilitySwitch />
 
-      {/* Estado Loading */}
-      {productsQuery.loading && (
-        <div className="space-y-3" aria-busy="true">
-          <div className="h-3 w-full animate-pulse rounded-full bg-sand/70" />
-          <div className="h-24 w-full animate-pulse rounded-2xl bg-sand/70" />
-          <div className="h-24 w-full animate-pulse rounded-2xl bg-sand/70" />
-          <div className="h-24 w-full animate-pulse rounded-2xl bg-sand/70" />
-        </div>
-      )}
-
-      {/* Estado Error */}
-      {productsQuery.error && (
-        <div className="rounded-2xl border border-rose/40 bg-pure p-6 text-center">
-          <p className="text-sm font-medium text-charcoal">{productsQuery.error}</p>
+      {/* 2. Tarjetero Boutique: Solapas físicas pegadas al contenedor de Quiz / Chat */}
+      <div className="pt-1">
+        <div
+          role="tablist"
+          aria-label="Elegí cómo querés asesorarte"
+          className="grid grid-cols-2 gap-1.5"
+        >
           <button
             type="button"
-            onClick={productsQuery.reload}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-rose px-4 py-2 text-xs font-semibold text-pure a11y-cta"
+            role="tab"
+            aria-selected={activeTab === 'quiz'}
+            onClick={() => switchTab('quiz')}
+            className={`relative flex flex-col items-center justify-center rounded-t-2xl border-x border-t px-3 py-2.5 text-center transition-colors ${
+              activeTab === 'quiz'
+                ? 'z-10 -mb-px border-sand-deep bg-pure text-charcoal a11y-surface'
+                : 'border-sand-deep/65 bg-sand/55 text-charcoal/70 hover:bg-sand/80 a11y-muted'
+            }`}
           >
-            <RefreshCw className="h-3.5 w-3.5" />
-            <span>Reintentar</span>
+            <span
+              aria-hidden="true"
+              className={`mb-1.5 h-1 w-9 rounded-full transition-opacity ${
+                activeTab === 'quiz' ? 'bg-gold opacity-100' : 'bg-gold/40 opacity-0'
+              }`}
+            />
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold">
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-gold" />
+              <span>Quiz Guiado</span>
+            </span>
+            <span className="mt-0.5 text-[10px] font-medium text-charcoal/65 a11y-muted">
+              4 pasos visuales
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'chat'}
+            onClick={() => switchTab('chat')}
+            className={`relative flex flex-col items-center justify-center rounded-t-2xl border-x border-t px-3 py-2.5 text-center transition-colors ${
+              activeTab === 'chat'
+                ? 'z-10 -mb-px border-sand-deep bg-pure text-charcoal a11y-surface'
+                : 'border-sand-deep/65 bg-sand/55 text-charcoal/70 hover:bg-sand/80 a11y-muted'
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`mb-1.5 h-1 w-9 rounded-full transition-opacity ${
+                activeTab === 'chat' ? 'bg-rose opacity-100' : 'bg-rose/40 opacity-0'
+              }`}
+            />
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold">
+              <MessageCircle className="h-3.5 w-3.5 shrink-0 text-rose" />
+              <span>Chat con Lilen</span>
+            </span>
+            <span className="mt-0.5 text-[10px] font-medium text-charcoal/65 a11y-muted">
+              Consulta libre
+            </span>
           </button>
         </div>
-      )}
 
-      {/* Estado Empty */}
-      {!productsQuery.loading &&
-        !productsQuery.error &&
-        productsQuery.data.length === 0 && (
-          <div className="rounded-2xl border border-sand-deep bg-pure p-6 text-center shadow-boutique">
-            <h2 className="font-serif text-xl font-semibold text-charcoal">
-              No hay productos disponibles con este filtro
-            </h2>
-            <p className="mt-1.5 text-xs text-charcoal/70 a11y-muted">
-              Activá “Todo el catálogo” para incluir también productos por pedido.
-            </p>
-            {onlyImmediateStock && (
+        {/* Cuerpo unido a la solapa activa */}
+        <div
+          role="tabpanel"
+          className={`overflow-hidden border border-sand-deep bg-pure shadow-boutique a11y-surface ${
+            activeTab === 'quiz'
+              ? 'rounded-b-3xl rounded-tr-2xl'
+              : 'rounded-b-3xl rounded-tl-2xl'
+          }`}
+        >
+          {/* Pestaña Chat con Lilen */}
+          {activeTab === 'chat' && (
+            <AdvisorChatPanel
+              chat={chat}
+              onSelectProduct={setSelectedProduct}
+              embedded
+            />
+          )}
+
+          {/* Pestaña Quiz Guiado: Estados Loading / Error / Empty / Pasos / Resultados */}
+          {activeTab === 'quiz' && productsQuery.loading && (
+            <div className="space-y-3 p-4" aria-busy="true">
+              <div className="h-3 w-full animate-pulse rounded-full bg-sand/70" />
+              <div className="h-24 w-full animate-pulse rounded-2xl bg-sand/70" />
+              <div className="h-24 w-full animate-pulse rounded-2xl bg-sand/70" />
+              <div className="h-24 w-full animate-pulse rounded-2xl bg-sand/70" />
+            </div>
+          )}
+
+          {/* Estado Error */}
+          {activeTab === 'quiz' && productsQuery.error && (
+            <div className="p-6 text-center">
+              <p className="text-sm font-medium text-charcoal">{productsQuery.error}</p>
               <button
                 type="button"
-                onClick={() => setOnlyImmediateStock(false)}
-                className="mt-4 rounded-full bg-sage px-5 py-2 text-xs font-semibold text-pure"
+                onClick={productsQuery.reload}
+                className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-rose px-4 py-2 text-xs font-semibold text-pure a11y-cta"
               >
-                Ver todo el catálogo
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>Reintentar</span>
               </button>
-            )}
-          </div>
-        )}
+            </div>
+          )}
 
-      {/* Wizard de 4 pasos */}
-      {!productsQuery.loading &&
-        !productsQuery.error &&
-        productsQuery.data.length > 0 &&
-        !quiz.isCompleted && (
-          <section
-            aria-label={`Paso ${quiz.step + 1} de ${QUIZ_TOTAL_STEPS}`}
-            className="rounded-3xl border border-sand-deep bg-pure p-4 shadow-boutique space-y-4 a11y-surface"
-          >
+          {/* Estado Empty */}
+          {activeTab === 'quiz' &&
+            !productsQuery.loading &&
+            !productsQuery.error &&
+            productsQuery.data.length === 0 && (
+              <div className="p-6 text-center">
+                <h2 className="font-serif text-xl font-semibold text-charcoal">
+                  No hay productos disponibles con este filtro
+                </h2>
+                <p className="mt-1.5 text-xs text-charcoal/70 a11y-muted">
+                  Activá “Todo el catálogo” para incluir también productos por pedido.
+                </p>
+                {onlyImmediateStock && (
+                  <button
+                    type="button"
+                    onClick={() => setOnlyImmediateStock(false)}
+                    className="mt-4 rounded-full bg-sage px-5 py-2 text-xs font-semibold text-pure"
+                  >
+                    Ver todo el catálogo
+                  </button>
+                )}
+              </div>
+            )}
+
+          {/* Wizard de 4 pasos */}
+          {activeTab === 'quiz' &&
+            !productsQuery.loading &&
+            !productsQuery.error &&
+            productsQuery.data.length > 0 &&
+            !quiz.isCompleted && (
+              <section
+                aria-label={`Paso ${quiz.step + 1} de ${QUIZ_TOTAL_STEPS}`}
+                className="p-4 space-y-4"
+              >
             {/* Barra de progreso + Volver */}
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs">
@@ -500,11 +611,15 @@ export function AdvisorQuizView() {
           </section>
         )}
 
-      {/* Resultados: Top 3 Multimarca */}
-      {!productsQuery.loading &&
-        !productsQuery.error &&
-        quiz.isCompleted && (
-          <section aria-label="Tus 3 recomendaciones ideales" className="space-y-4">
+          {/* Resultados: Top 3 Multimarca */}
+          {activeTab === 'quiz' &&
+            !productsQuery.loading &&
+            !productsQuery.error &&
+            quiz.isCompleted && (
+              <section
+                aria-label="Tus 3 recomendaciones ideales"
+                className="space-y-4 bg-ivory/45 p-3.5"
+              >
             <div className="flex items-center justify-between rounded-2xl border border-gold/40 bg-gradient-to-r from-pure to-sand/60 px-4 py-3">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-gold">
@@ -664,6 +779,28 @@ export function AdvisorQuizView() {
               })}
             </div>
 
+            {/* Puente natural hacia el Chat con el contexto del Quiz */}
+            <div className="rounded-2xl border border-gold/45 bg-gradient-to-br from-pure via-ivory to-sand/55 p-4 text-center shadow-boutique a11y-surface">
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-gold">
+                <MessageCircle className="h-3.5 w-3.5" />
+                <span>¿Te quedó alguna duda?</span>
+              </p>
+              <p className="mt-1 font-serif text-xl font-semibold text-charcoal">
+                Charlá con Lilen sobre estas opciones
+              </p>
+              <p className="mt-1 text-xs text-charcoal/70 a11y-muted">
+                Compará duración, notas o pedí alternativas según tu presupuesto sin volver a explicar nada.
+              </p>
+              <button
+                type="button"
+                onClick={handleOpenChatWithQuizResults}
+                className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-rose px-5 py-2.5 text-xs font-semibold text-pure hover:bg-rose-hover transition-colors a11y-cta"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                <span>Consultar en el Chat</span>
+              </button>
+            </div>
+
             {/* Invitación a Armador de Combos */}
             <div className="rounded-2xl border border-sand-deep bg-gradient-to-br from-pure to-rose/10 p-4 text-center a11y-surface">
               <p className="font-serif text-lg font-semibold text-charcoal">
@@ -672,16 +809,18 @@ export function AdvisorQuizView() {
               <p className="mt-1 text-xs text-charcoal/70 a11y-muted">
                 Sumá un complemento y presentación boutique con ahorro automático.
               </p>
-              <Link
-                to="/combos"
-                className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-charcoal px-5 py-2 text-xs font-semibold text-pure hover:opacity-90"
-              >
-                <Gift className="h-3.5 w-3.5" />
-                <span>Ir al Armador de Combos</span>
-              </Link>
-            </div>
-          </section>
-        )}
+                <Link
+                  to="/combos"
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-charcoal px-5 py-2 text-xs font-semibold text-pure hover:opacity-90"
+                >
+                  <Gift className="h-3.5 w-3.5" />
+                  <span>Ir al Armador de Combos</span>
+                </Link>
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
 
       {/* Bottom Sheet con Tarjeta Sensorial y variantes */}
       <ProductDetailBottomSheet
