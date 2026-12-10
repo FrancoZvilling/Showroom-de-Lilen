@@ -1,0 +1,117 @@
+@import "tailwindcss";
+
+@theme {
+  /* Paleta oficial — Showroom de Lilen */
+  --color-pure: #ffffff;
+  --color-ivory: #faf8f5;
+  --color-sand: #eae2d9;
+  --color-sand-deep: #dfd5c9;
+  --color-gold: #b69b66;
+  --color-rose: #c68d8b;
+  --color-rose-hover: #b47876;
+  --color-sage: #6e8b74;
+  --color-charcoal: #2c2a29;
+
+  /* Tipografías */
+  --font-script: "Great Vibes", cursive;
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+
+  /* Sombras boutique difusas */
+  --shadow-boutique: 0 8px 24px -8px rgba(44, 42, 41, 0.08);
+  --shadow-boutique-lg: 0 16px 36px -12px rgba(44, 42, 41, 0.14);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    font-size: 16px;
+    color: var(--color-charcoal);
+    background-color: #ece6de;
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Modo Accesibilidad: texto ampliado y mayor contraste para lecturabilidad cómoda */
+  html.a11y-enhanced {
+    font-size: 18px;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    min-height: 100dvh;
+    background-color: #ece6de;
+    color: var(--color-charcoal);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button,
+  a,
+  input,
+  select {
+    font-family: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 2px;
+  }
+}
+
+/* Refuerzo de contraste cuando el modo accesibilidad está activo */
+html.a11y-enhanced .a11y-muted {
+  color: #2c2a29 !important;
+  opacity: 0.92 !important;
+}
+
+html.a11y-enhanced .a11y-surface {
+  border-color: #8f8479 !important;
+}
+
+html.a11y-enhanced .a11y-cta {
+  background-color: #9e5d5b !important;
+  color: #ffffff !important;
+}
+
+html.a11y-enhanced .a11y-price {
+  color: #3f6346 !important;
+}
+
+/* Ocultar barra de scroll en carruseles horizontales touch */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Animación 100% GPU (transform + opacity) para hotspots del Showroom Panorámico */
+@keyframes showroom-hotspot-pulse {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.72;
+  }
+  70% {
+    transform: scale(2.15);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.15);
+    opacity: 0;
+  }
+}
+
+.hotspot-pulse-ring {
+  animation: showroom-hotspot-pulse 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hotspot-pulse-ring {
+    animation: none;
+    opacity: 0.35;
+  }
+}
