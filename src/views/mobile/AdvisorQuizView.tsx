@@ -18,14 +18,12 @@ import {
 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AdvisorChatPanel } from '@/components/mobile/AdvisorChatPanel';
-import { AvailabilitySwitch } from '@/components/mobile/AvailabilitySwitch';
 import { ProductDetailBottomSheet } from '@/components/mobile/ProductDetailBottomSheet';
 import { useAdvisorChat } from '@/hooks/useAdvisorChat';
 import { QUIZ_TOTAL_STEPS, useBeautyQuiz } from '@/hooks/useBeautyQuiz';
 import { useProducts } from '@/hooks/useCatalogData';
 import { trackEvent } from '@/services/analyticsService';
 import { useCartStore } from '@/store/useCartStore';
-import { usePreferencesStore } from '@/store/usePreferencesStore';
 import type {
   OlfactoryFamily,
   ProductWithDetails,
@@ -167,15 +165,11 @@ export function AdvisorQuizView() {
   const initialMode = searchParams.get('modo') === 'chat' ? 'chat' : 'quiz';
   const [activeTab, setActiveTab] = useState<'quiz' | 'chat'>(initialMode);
 
-  const onlyImmediateStock = usePreferencesStore((state) => state.onlyImmediateStock);
-  const setOnlyImmediateStock = usePreferencesStore(
-    (state) => state.setOnlyImmediateStock,
-  );
   const addItem = useCartStore((state) => state.addItem);
 
-  const productsQuery = useProducts({ onlyImmediateStock });
+  const productsQuery = useProducts({});
   const quiz = useBeautyQuiz(productsQuery.data);
-  const chat = useAdvisorChat(onlyImmediateStock);
+  const chat = useAdvisorChat(false);
 
   const [selectedProduct, setSelectedProduct] = useState<ProductWithDetails | null>(
     null,
@@ -212,7 +206,7 @@ export function AdvisorQuizView() {
       return;
     }
 
-    const variant = getDefaultVariant(product, onlyImmediateStock);
+    const variant = getDefaultVariant(product, false);
     addItem(product, variant, 1);
     void trackEvent({
       event_type: 'add_to_cart',
@@ -246,10 +240,7 @@ export function AdvisorQuizView() {
         </p>
       </header>
 
-      {/* 1. Filtro global de disponibilidad (arriba, separado visualmente) */}
-      <AvailabilitySwitch />
-
-      {/* 2. Tarjetero Boutique: Solapas físicas pegadas al contenedor de Quiz / Chat */}
+      {/* Tarjetero Boutique: Solapas físicas pegadas al contenedor de Quiz / Chat */}
       <div className="pt-1">
         <div
           role="tablist"
@@ -359,20 +350,11 @@ export function AdvisorQuizView() {
             productsQuery.data.length === 0 && (
               <div className="p-6 text-center">
                 <h2 className="font-serif text-xl font-semibold text-charcoal">
-                  No hay productos disponibles con este filtro
+                  No hay productos disponibles en este momento
                 </h2>
                 <p className="mt-1.5 text-xs text-charcoal/70 a11y-muted">
-                  Activá “Todo el catálogo” para incluir también productos por pedido.
+                  Intentá nuevamente en unos segundos para ver nuestras recomendaciones.
                 </p>
-                {onlyImmediateStock && (
-                  <button
-                    type="button"
-                    onClick={() => setOnlyImmediateStock(false)}
-                    className="mt-4 rounded-full bg-sage px-5 py-2 text-xs font-semibold text-pure"
-                  >
-                    Ver todo el catálogo
-                  </button>
-                )}
               </div>
             )}
 
@@ -642,7 +624,7 @@ export function AdvisorQuizView() {
             <div className="space-y-3.5">
               {quiz.recommendations.map((rec) => {
                 const { product } = rec;
-                const defaultVariant = getDefaultVariant(product, onlyImmediateStock);
+                const defaultVariant = getDefaultVariant(product, false);
                 const multipleVariants = hasMultipleVariants(product);
                 const isImmediate = defaultVariant.immediate_stock > 0;
                 const isAdded = addedProductId === product.id;

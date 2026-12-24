@@ -29,6 +29,7 @@ export const MOCK_STORE_SETTINGS: StoreSettingsMap = {
   currency_code: 'ARS',
   announcement_text: 'Envío gratis en compras desde $65.000 · Asesoramiento personalizado',
   panorama_image_url: '/images/puertas.webp',
+  ambient_doors_image_url: '/images/showroom-ambient.jpg',
 };
 
 export const MOCK_BRANDS: Brand[] = [

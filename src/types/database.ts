@@ -139,6 +139,7 @@ export interface StoreSettingsMap {
   currency_code: 'ARS';
   announcement_text: string;
   panorama_image_url?: string | null;
+  ambient_doors_image_url?: string | null;
 }
 
 export interface StoreSettingRow<K extends keyof StoreSettingsMap = keyof StoreSettingsMap> {
